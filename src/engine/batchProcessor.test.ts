@@ -42,15 +42,29 @@ describe('identifier processing', () => {
     expect(results[1].issues.some((issue) => issue.message.includes('hyphen'))).toBe(true);
   });
 
-  it('maps Maharashtra and reports the unmapped company-category code', () => {
+  it('maps Maharashtra and a verified public-company code', () => {
     const result = processBatch('L17110MH1973PLC019786').results[0];
     expect(result.kind).toBe('CIN');
     expect(result.cin?.listingStatus).toBe('Listed');
     expect(result.cin?.stateName).toBe('Maharashtra');
+    expect(result.cin?.companyCategory).toBe('Public company limited by shares');
     expect(result.formatValid).toBe(true);
-    expect(result.issues.map((issue) => issue.message)).toEqual([
-      'Company category code "PLC" has no verified mapping in this tool.',
+    expect(result.issues).toEqual([]);
+  });
+
+  it('labels company-type codes corroborated by government records', () => {
+    const codes = ['GOI', 'NPL', 'OPC', 'PLC', 'PTC', 'SGC'];
+    const results = processBatch(codes.map((code) => `U17110MH1973${code}019786`).join('\n')).results;
+
+    expect(results.map((result) => result.cin?.companyCategory)).toEqual([
+      'Union Government company',
+      'Section 8 non-profit company',
+      'One Person Company',
+      'Public company limited by shares',
+      'Private company',
+      'State Government company',
     ]);
+    expect(results.every((result) => result.issues.length === 0)).toBe(true);
   });
 
   it('reports several CIN segment errors without calling unknown references format errors', () => {

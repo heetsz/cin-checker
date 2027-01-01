@@ -54,7 +54,9 @@ The preview follows the flow you provided. **Select the diagram to open the full
 | **CIN** | 21 characters: `L` or `U`, 5 digits, 2 letters, 4 digits, 3 letters, 6 digits | Listing status, industry code, state/ROC code, incorporation year, company category code, registration sequence |
 | **LLPIN** | 3 letters, optionally one hyphen, then 4 digits; for example `AAA1234` or `AAA-1234` | Three-letter segment and four-digit sequence |
 
-The verified state-code mapping `MH → Maharashtra` is displayed by the checker. The mapping is based on the government-published [State code and TIN number correlation table](https://ddvat.gov.in/docs/List%20of%20State%20Code.pdf), which lists Maharashtra with state code MH. Other state/ROC codes and company-category codes without a verified mapping remain unlabelled; industry codes are displayed but not looked up. These format checks do not prove registration or current status.
+The verified state-code mapping `MH → Maharashtra` is displayed by the checker. The mapping is based on the government-published [State code and TIN number correlation table](https://ddvat.gov.in/docs/List%20of%20State%20Code.pdf), which lists Maharashtra with state code MH. **Only MH currently has a state label:** other two-letter codes are checked for structure but are not looked up or confirmed as CIN state/ROC codes.
+
+The MCA CDM [CIN metadata](https://www.mcacdm.nic.in/docs/metadata.pdf) identifies characters 13–15 as the company type, but does not provide an exhaustive public code-to-label list. The checker labels codes corroborated by official records: `GOI`, `NPL`, `OPC`, `PLC`, `PTC`, and `SGC`. Evidence includes the government [Company Master Data](https://tn.data.gov.in/catalog/company-master-data) records and a [BARC Section 8 company notice](https://www.barc.gov.in/technologies/advtcompliance_agency_aug2025.pdf). This is a verified subset, not a claim that every possible code is covered; other codes remain unmapped rather than guessed. Industry codes are displayed but not looked up. These format checks do not prove registration or current status.
 
 ## 🚀 Run locally
 
