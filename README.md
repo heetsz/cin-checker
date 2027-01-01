@@ -18,6 +18,7 @@ npm run build
 - State/ROC and company-category mappings are deliberately not populated: an official MCA reference table for those codes has not yet been verified for this project. Those codes are separately reported as unverified instead of being assigned guessed names.
 - Five-digit industry segments are displayed as supplied. No authoritative code list is bundled, so no industry-code existence claim is made.
 - MCA provides a master-data service for authoritative company/LLP record lookups: [MCA Master Data Services](https://www.mca.gov.in/content/mca/global/en/mca/master-data/MDS.html). That service is not queried by this client-side tool.
+- CSV cells are quoted with embedded quotes doubled. Cells beginning with optional whitespace followed by `=`, `+`, `-`, or `@` are prefixed with an apostrophe to reduce spreadsheet formula-injection risk.
 
 ## Input limits
 

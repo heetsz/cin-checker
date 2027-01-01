@@ -43,4 +43,5 @@ export function processBatch(raw: string): BatchResult {
     };
   });
 
-  return { results, 
+  return { results, errors: [] };
+}

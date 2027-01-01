@@ -29,6 +29,11 @@ describe('identifier processing', () => {
     expect(batch.results[0].cin).toBeUndefined();
   });
 
+  it('classifies LLPINs beginning with L or U and leaves unrelated text unknown', () => {
+    expect(processBatch('LLP1234\nUUU-1234\nNOT-A-CIN').results.map((result) => result.kind))
+      .toEqual(['LLPIN', 'LLPIN', 'Unknown']);
+  });
+
   it('rejects non-ASCII lookalikes and malformed separators', () => {
     const { results } = processBatch('ＡAA-1234\nAAA--1234');
     expect(results.map((result) => result.kind)).toEqual(['Unknown', 'LLPIN']);
@@ -44,9 +49,30 @@ describe('identifier processing', () => {
     expect(result.formatValid).toBe(true);
     expect(result.issues.map((issue) => issue.kind)).toEqual(['reference', 'reference']);
   });
+
+  it('reports several CIN segment errors without calling unknown references format errors', () => {
+    const result = processBatch('U17A10MH19X3PLX01978A').results[0];
+    expect(result.formatValid).toBe(false);
+    expect(result.issues.filter((issue) => issue.kind === 'structure')).toHaveLength(3);
+    expect(result.issues.filter((issue) => issue.kind === 'reference')).toHaveLength(2);
+  });
+
+  it('identifies and reports malformed LLPIN parts separately', () => {
+    const result = processBatch('AAA--1234').results[0];
+    expect(result.kind).toBe('LLPIN');
+    expect(result.formatValid).toBe(false);
+    expect(result.issues.map((issue) => issue.message)).toEqual([
+      'LLPIN may have one hyphen only between the three-letter prefix and four-digit suffix.',
+      'LLPIN suffix must contain exactly four ASCII digits.',
+    ]);
+  });
 });
 
 describe('CSV export', () => {
   it('escapes quotes and neutralizes spreadsheet formulas from pasted input', () => {
     const result = processBatch('=1+1,"x"').results[0];
-    const csv = resultsToCsv([resul
+    const csv = resultsToCsv([result]);
+    expect(csv).toContain(`"'=1+1,""x"""`);
+    expect(csv.split('\r\n')).toHaveLength(2);
+  });
+});

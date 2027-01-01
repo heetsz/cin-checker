@@ -36,4 +36,13 @@ export function resultsToCsv(results: IdentifierResult[]): string {
       result.cin?.stateCode ?? '',
       result.cin?.stateName ?? '',
       result.cin?.incorporationYear ?? '',
-      result.cin?.companyCategoryCo
+      result.cin?.companyCategoryCode ?? '',
+      result.cin?.companyCategory ?? '',
+      result.cin?.registrationSequence ?? '',
+      result.llpin?.letters ?? '',
+      result.llpin?.sequence ?? '',
+      result.issues.map((issue) => `${issue.kind}: ${issue.message}`).join('; '),
+    ]),
+  ];
+  return rows.map((row) => row.map(escapeCsv).join(',')).join('\r\n');
+}

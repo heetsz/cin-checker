@@ -108,18 +108,24 @@ export default function App() {
 
   function exportCsv(rows: IdentifierResult[], filtered: boolean) {
     let url: string | undefined;
+    let link: HTMLAnchorElement | undefined;
     try {
       const csv = `\uFEFF${resultsToCsv(rows)}`;
       url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      const link = document.createElement('a');
+      link = document.createElement('a');
       link.href = url;
       link.download = filtered ? 'filesure-identifier-results-filtered.csv' : 'filesure-identifier-results.csv';
+      document.body.append(link);
       link.click();
       setNotice(filtered ? 'Filtered CSV export started.' : 'CSV export started.');
     } catch (error) {
       setNotice(error instanceof Error ? `Could not export CSV: ${error.message}` : 'Could not export CSV.');
     } finally {
-      if (url) window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+      link?.remove();
+      if (url) {
+        const urlToRevoke = url;
+        window.setTimeout(() => URL.revokeObjectURL(urlToRevoke), 1_000);
+      }
     }
   }
 
@@ -207,4 +213,19 @@ export default function App() {
               <button type="button" className={`filter-button ${filter === key ? 'selected' : ''}`} aria-pressed={filter === key} key={key} onClick={() => setFilter(key)}>{label}</button>
             ))}
           </div>
-          <div className="result-list"
+          <div className="result-list" aria-live="polite">
+            {filteredResults.length
+              ? filteredResults.map((result, index) => <ResultCard key={`${index}-${result.normalized}`} result={result} onCopy={(value) => void copy(value, 'Identifier copied.')} />)
+              : <p className="empty-filter">No results match this filter.</p>}
+          </div>
+          <p className="mapping-note">CIN state/ROC and company-category labels are shown only when supported by a verified reference table. Those tables are not currently bundled, so these codes may be shown as unverified. Industry codes are displayed as supplied and are not looked up.</p>
+        </section>
+      )}
+
+      <footer className="page-footer">
+        <p>Private by design. Nothing is sent to a server or saved between visits.</p>
+        <a href="https://www.mca.gov.in/content/mca/global/en/mca/master-data/MDS.html" target="_blank" rel="noreferrer">MCA Master Data Services <span aria-hidden="true">↗</span></a>
+      </footer>
+    </main>
+  );
+}

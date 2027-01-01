@@ -55,9 +55,10 @@ textarea::placeholder { color: #9aa5b3; }
 .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .results-heading .eyebrow { margin-bottom: 6px; }
 .results-heading h2 { font-size: 23px; }
+.results-summary { margin: 5px 0 0; color: var(--color-muted); font-size: 12px; }
 .count-chip { display: inline-flex; min-width: 25px; height: 25px; align-items: center; justify-content: center; margin-left: 4px; border-radius: 15px; background: #e8edf4; color: #526074; font-size: 12px; vertical-align: 2px; }
 .result-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-.filter-list { display: flex; overflow-x: auto; gap: 5px; margin: 21px 0 13px; padding-bottom: 3px; }
+.filter-list { display: flex; flex-wrap: wrap; gap: 5px; margin: 21px 0 13px; padding-bottom: 3px; }
 .filter-button { flex: 0 0 auto; padding: 8px 11px; color: #566276; background: transparent; }
 .filter-button:hover { background: #edf1f6; }
 .filter-button.selected { color: #1e508e; border-color: #c8d9ed; background: #eaf2fb; }

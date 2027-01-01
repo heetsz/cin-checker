@@ -31,4 +31,5 @@ export interface IdentifierResult {
   duplicate: boolean;
   issues: ValidationIssue[];
   cin?: CINDetails;
-  llpin?: LLPINDetails
+  llpin?: LLPINDetails;
+}
