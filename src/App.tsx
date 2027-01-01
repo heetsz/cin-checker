@@ -1,0 +1,210 @@
+import { useMemo, useState } from 'react';
+import { processBatch } from './engine/batchProcessor';
+import { MAX_INPUT_BYTES, MAX_LINES } from './engine/normalizeInput';
+import { resultsToCsv } from './utils/csvExport';
+import type { IdentifierResult } from './types/identifier';
+
+type Filter = 'all' | 'valid' | 'invalid' | 'CIN' | 'LLPIN' | 'Unknown';
+
+const filters: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'valid', label: 'Valid format' },
+  { key: 'invalid', label: 'Invalid format' },
+  { key: 'CIN', label: 'CIN' },
+  { key: 'LLPIN', label: 'LLPIN' },
+  { key: 'Unknown', label: 'Unknown' },
+];
+
+const sample = 'L17110MH1973PLC019786\nAAA-1234\nAAA1234\nNOT-A-CIN';
+
+function resultStatus(result: IdentifierResult): string {
+  if (result.kind === 'Unknown' || result.issues.some((issue) => issue.kind === 'structure')) return 'Invalid format';
+  if (result.issues.some((issue) => issue.kind === 'reference')) return 'Format valid · codes unverified';
+  return 'Format valid';
+}
+
+async function copyText(text: string): Promise<void> {
+  if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable in this browser.');
+  await navigator.clipboard.writeText(text);
+}
+
+function ResultCard({ result, onCopy }: { result: IdentifierResult; onCopy: (value: string) => void }) {
+  const isStructurallyValid = result.kind !== 'Unknown' && !result.issues.some((issue) => issue.kind === 'structure');
+  return (
+    <article className="result-card">
+      <div className="result-heading">
+        <div className="result-identifier">
+          <span className={`status-mark ${isStructurallyValid ? 'good' : 'bad'}`} aria-hidden="true" />
+          <code>{result.original}</code>
+          {result.duplicate && <span className="badge">Duplicate</span>}
+        </div>
+        <div className="result-meta">
+          <span className="type-tag">{result.kind}</span>
+          <span className={isStructurallyValid ? 'status-text good-text' : 'status-text bad-text'}>{resultStatus(result)}</span>
+          <button className="small-button" type="button" onClick={() => onCopy(result.original)} aria-label={`Copy ${result.original}`}>Copy</button>
+        </div>
+      </div>
+
+      {result.cin && (
+        <dl className="detail-grid">
+          <div><dt>Listing status</dt><dd>{result.cin.listingStatus}</dd></div>
+          <div><dt>Industry code</dt><dd>{result.cin.industryCode}</dd></div>
+          <div><dt>State / ROC</dt><dd>{result.cin.stateName ?? `Unknown code · ${result.cin.stateCode}`}</dd></div>
+          <div><dt>Incorporation year</dt><dd>{result.cin.incorporationYear}</dd></div>
+          <div><dt>Company category</dt><dd>{result.cin.companyCategory ?? `Unknown code · ${result.cin.companyCategoryCode}`}</dd></div>
+          <div><dt>Registration sequence</dt><dd>{result.cin.registrationSequence}</dd></div>
+        </dl>
+      )}
+      {result.llpin && (
+        <dl className="detail-grid llpin-detail">
+          <div><dt>Alphabetic segment</dt><dd>{result.llpin.letters}</dd></div>
+          <div><dt>Numeric segment</dt><dd>{result.llpin.sequence}</dd></div>
+        </dl>
+      )}
+      {result.issues.length > 0 && (
+        <ul className="issue-list">
+          {result.issues.map((issue, index) => <li className={issue.kind === 'reference' ? 'reference-issue' : ''} key={`${issue.kind}-${index}`}>{issue.message}</li>)}
+        </ul>
+      )}
+    </article>
+  );
+}
+
+export default function App() {
+  const [input, setInput] = useState('');
+  const [results, setResults] = useState<IdentifierResult[]>([]);
+  const [batchErrors, setBatchErrors] = useState<string[]>([]);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [notice, setNotice] = useState('');
+  const [hasChecked, setHasChecked] = useState(false);
+  const inputBytes = new TextEncoder().encode(input).byteLength;
+  const nonEmptyLines = input.split(/\r\n|\n|\r/).filter((line) => line.trim().length > 0).length;
+  const overLimit = inputBytes > MAX_INPUT_BYTES || nonEmptyLines > MAX_LINES;
+
+  const filteredResults = useMemo(() => results.filter((result) => {
+    if (filter === 'all') return true;
+    if (filter === 'valid') return result.formatValid;
+    if (filter === 'invalid') return result.kind === 'Unknown' || result.issues.some((issue) => issue.kind === 'structure');
+    return result.kind === filter;
+  }), [filter, results]);
+
+  function checkIdentifiers() {
+    const batch = processBatch(input);
+    setBatchErrors(batch.errors);
+    setResults(batch.results);
+    setHasChecked(true);
+    setFilter('all');
+    setNotice('');
+  }
+
+  async function copy(value: string, success: string) {
+    try {
+      await copyText(value);
+      setNotice(success);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not copy to clipboard.');
+    }
+  }
+
+  function exportCsv(rows: IdentifierResult[], filtered: boolean) {
+    let url: string | undefined;
+    try {
+      const csv = `\uFEFF${resultsToCsv(rows)}`;
+      url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filtered ? 'filesure-identifier-results-filtered.csv' : 'filesure-identifier-results.csv';
+      link.click();
+      setNotice(filtered ? 'Filtered CSV export started.' : 'CSV export started.');
+    } catch (error) {
+      setNotice(error instanceof Error ? `Could not export CSV: ${error.message}` : 'Could not export CSV.');
+    } finally {
+      if (url) window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    }
+  }
+
+  function clear() {
+    setInput('');
+    setResults([]);
+    setBatchErrors([]);
+    setHasChecked(false);
+    setNotice('');
+    setFilter('all');
+  }
+
+  return (
+    <main className="page-shell">
+      <header className="topbar">
+        <a className="wordmark" href="#" aria-label="FileSure home">FileSure</a>
+        <span className="topbar-label">Identifier tools</span>
+      </header>
+
+      <section className="intro" aria-labelledby="page-title">
+        <p className="eyebrow">INDIA · FORMAT CHECKER</p>
+        <h1 id="page-title">CIN &amp; LLPIN checker</h1>
+        <p className="intro-copy">Check identifier structure and understand its parts. Your inputs stay in this browser.</p>
+        <p className="disclaimer">This tool checks format only. It does not confirm that an entity exists, is active, or is registered with the MCA.</p>
+      </section>
+
+      <section className="workspace" aria-label="Check identifiers">
+        <div className="input-panel">
+          <div className="section-title-row">
+            <div>
+              <h2>Enter identifiers</h2>
+              <p>One per line. Mixed CINs and LLPINs are fine.</p>
+            </div>
+            <button type="button" className="text-button" onClick={() => { setInput(sample); setResults([]); setBatchErrors([]); setHasChecked(false); setNotice(''); }}>Load sample</button>
+          </div>
+          <label className="visually-hidden" htmlFor="identifier-input">Identifiers, one per line</label>
+          <textarea
+            id="identifier-input"
+            value={input}
+            onChange={(event) => { setInput(event.target.value); setResults([]); setHasChecked(false); setBatchErrors([]); setNotice(''); }}
+            placeholder={'L17110MH1973PLC019786\nAAA-1234'}
+            spellCheck={false}
+            autoCapitalize="characters"
+            aria-describedby="input-guidance input-count"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                event.preventDefault();
+                checkIdentifiers();
+              }
+            }}
+          />
+          <div className="input-footer">
+            <span id="input-guidance">Up to {MAX_LINES.toLocaleString()} non-empty lines · 1 MB maximum</span>
+            <span id="input-count" className={overLimit ? 'counter error-text' : ''}>{nonEmptyLines.toLocaleString()} lines · {inputBytes.toLocaleString()} bytes</span>
+          </div>
+          {overLimit && <p className="inline-error" role="alert">Input is over the limit. Nothing will be truncated; reduce the input to check it.</p>}
+          <div className="input-actions">
+            <button type="button" className="primary-button" onClick={checkIdentifiers} disabled={!input.trim() || overLimit}>Check identifiers</button>
+            {hasChecked && <button type="button" className="text-button" onClick={clear}>Clear results</button>}
+          </div>
+          {batchErrors.map((error) => <p className="inline-error" role="alert" key={error}>{error}</p>)}
+        </div>
+      </section>
+
+      {notice && <p className="notice" role="status">{notice}</p>}
+
+      {results.length > 0 && (
+        <section className="results-section" aria-labelledby="results-title">
+          <div className="results-heading">
+            <div>
+              <p className="eyebrow">CHECK COMPLETE</p>
+              <h2 id="results-title">Results <span className="count-chip">{results.length}</span></h2>
+              <p className="results-summary">{results.filter((result) => result.formatValid).length} valid format · {results.filter((result) => !result.formatValid).length} invalid · {results.filter((result) => result.duplicate).length} duplicates</p>
+            </div>
+            <div className="result-actions">
+              <button type="button" className="secondary-button" onClick={() => copy(results.map((result) => result.normalized).join('\n'), 'All identifiers copied.')}>Copy all identifiers</button>
+              <button type="button" className="secondary-button" onClick={() => copy(resultsToCsv(results), 'Results copied as CSV.')}>Copy results</button>
+              <button type="button" className="secondary-button" onClick={() => exportCsv(results, false)}>Export CSV</button>
+              <button type="button" className="secondary-button" onClick={() => exportCsv(filteredResults, true)}>Export filtered CSV</button>
+              <button type="button" className="text-button" onClick={clear}>Clear results</button>
+            </div>
+          </div>
+          <div className="filter-list" role="group" aria-label="Filter results">
+            {filters.map(({ key, label }) => (
+              <button type="button" className={`filter-button ${filter === key ? 'selected' : ''}`} aria-pressed={filter === key} key={key} onClick={() => setFilter(key)}>{label}</button>
+            ))}
+          </div>
+          <div className="result-list"
