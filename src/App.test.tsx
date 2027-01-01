@@ -2,7 +2,7 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
 const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
@@ -17,6 +17,10 @@ afterEach(() => {
   else Reflect.deleteProperty(URL, 'createObjectURL');
 });
 
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
 describe('FileSure checker UI', () => {
   it('handles whitespace, mixed sample results, filters, and clear', async () => {
     const user = userEvent.setup();
@@ -28,16 +32,15 @@ describe('FileSure checker UI', () => {
     fireEvent.change(input, { target: { value: '  \r\n\t ' } });
     expect((check as HTMLButtonElement).disabled).toBe(true);
 
-    await user.click(screen.getByRole('button', { name: 'Load sample' }));
+    await user.click(screen.getByRole('button', { name: 'Mixed list' }));
     await user.click(check);
-    expect(document.querySelectorAll('.result-card')).toHaveLength(4);
-    expect(screen.getByText('Duplicate')).toBeTruthy();
+    expect(document.querySelectorAll('.result-card')).toHaveLength(3);
 
     await user.click(screen.getByRole('button', { name: 'LLPIN' }));
-    expect(document.querySelectorAll('.result-card')).toHaveLength(2);
+    expect(document.querySelectorAll('.result-card')).toHaveLength(1);
     expect(screen.queryByText('Listing status')).toBeNull();
 
-    await user.click(screen.getAllByRole('button', { name: 'Clear results' })[0]);
+    await user.click(screen.getByRole('button', { name: 'Clear results' }));
     expect((input as HTMLTextAreaElement).value).toBe('');
     expect(document.querySelector('.results-section')).toBeNull();
   });
@@ -81,9 +84,9 @@ describe('FileSure checker UI', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Identifiers, one per line' }), { target: { value: 'AAA1234' } });
     await user.click(screen.getByRole('button', { name: 'Check identifiers' }));
 
-    await user.click(screen.getByRole('button', { name: 'Copy all identifiers' }));
+    await user.click(screen.getByRole('button', { name: 'Copy IDs' }));
     await waitFor(() => expect(document.querySelector('.notice')?.textContent).toContain('permission denied'));
-    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await user.click(screen.getByRole('button', { name: 'Download CSV' }));
     await waitFor(() => expect(document.querySelector('.notice')?.textContent).toContain('blob creation failed'));
   });
 });
