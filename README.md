@@ -1,127 +1,110 @@
-# FileSure · CIN & LLPIN Checker
-
-> **Bulk format checks for Indian company and LLP identifiers.** Paste a list, inspect the parts of each identifier, then copy or export the results.
+# 🏢 FileSure — CIN & LLPIN Checker
 
 <p align="center">
-  <a href="https://heetsz.github.io/cin-checker/"><strong>▶ Open FileSure</strong></a>
-  &nbsp; · &nbsp; React 19 &nbsp; · &nbsp; TypeScript &nbsp; · &nbsp; Vite
+  <strong>Check the format of Indian CIN and LLPIN identifiers in your browser.</strong><br />
+  Paste a batch, review parsed fields and issues, then copy or export the results.
 </p>
 
-FileSure is a small, client-side web app for parsing batches of **Corporate Identification Numbers (CINs)** and **Limited Liability Partnership Identification Numbers (LLPINs)**. It explains each identifier's structure and reports formatting issues. It does **not** contact the Ministry of Corporate Affairs (MCA), verify registration, or report whether an entity is active.
+<p align="center">
+  <a href="https://heetsz.github.io/cin-checker/">🌐 Open the app</a>
+  &nbsp; · &nbsp; React &nbsp; · &nbsp; TypeScript &nbsp; · &nbsp; Vite
+</p>
 
-> The live URL above is the current GitHub Pages address configured for this repository. Replace it if the project is published somewhere else.
+> ⚠️ FileSure checks identifier format. It does not look up MCA records or confirm that a company or LLP is registered or active.
 
-## At a glance
+## 📚 Contents
 
-| Paste | Review | Take away |
-| --- | --- | --- |
-| Mixed CINs and LLPINs, one per line | Parsed fields, format status, duplicates, and issues | Copy identifiers or results; download all or filtered CSV |
+- [✨ Features](#-features)
+- [🧭 System architecture](#-system-architecture)
+- [🔎 What gets checked](#-what-gets-checked)
+- [🚀 Run locally](#-run-locally)
+- [🧪 Tests and production build](#-tests-and-production-build)
+- [🗂️ Project structure](#️-project-structure)
+- [🔒 Privacy and limits](#-privacy-and-limits)
+- [🚢 Deployment](#-deployment)
 
-### What the app does
+## ✨ Features
 
-- Accepts mixed, multiline batches and keeps each non-empty input row, including duplicates.
-- Normalizes identifiers for parsing while retaining the original input for display and export.
-- Parses CIN segments and LLPIN letter/number segments; reports structural and reference mapping issues separately.
-- Filters by validity and identifier type, and paginates results (25 per page).
-- Copies one identifier, all normalized identifiers, or result data; exports all or filtered results as CSV.
-- Processes pasted data in the browser. The app has no backend and does not save input between visits.
-- Rejects input above **5,000 non-empty lines** or **1 MiB** instead of silently truncating it.
+- Paste CINs and LLPINs together, one per line.
+- See parsed identifier parts and format issues.
+- Filter results by type or format status.
+- Copy an identifier, all normalized identifiers, or result data.
+- Export all results or the current filtered results as CSV.
+- Review duplicates; `AAA1234` and `AAA-1234` count as the same LLPIN.
 
-## System flow
+## 🧭 System architecture
 
 <details>
-<summary><strong>Expand the system diagram</strong> (the diagram can be scrolled when it exceeds the available width)</summary>
+<summary><strong>Show / hide architecture diagram</strong></summary>
 
-```mermaid
-flowchart LR
-    A["User pastes CINs / LLPINs"] --> B["Input Normalizer"]
-    B --> C["Line Splitter"]
-    C --> D["Identifier Classifier"]
-    D --> E{"Identifier type"}
-    E -->|CIN| F["CIN Parser"]
-    E -->|LLPIN| G["LLPIN Parser"]
-    E -->|Unknown| H["Format Error"]
-    F --> I["Reference Dictionaries (currently empty)"]
-    G --> J["LLPIN Rules"]
-    I --> K["Validation Result"]
-    J --> K
-    H --> K
-    K --> L["Batch Aggregator"]
-    L --> M["Results Table"]
-    M --> N["CSV / Copy Export"]
-```
+The preview follows the flow you provided. **Select the diagram to open the full-size SVG**; the browser view can be scrolled and zoomed with the browser zoom controls.
+
+<p align="center">
+  <a href="./docs/system-architecture.svg" title="Open the full-size, scrollable system architecture diagram">
+    <img src="./docs/system-architecture.svg" alt="System architecture: pasted identifiers are split, classified as CIN, LLPIN, or unknown, processed through their respective parser and rules, combined into validation results, and displayed for copy or CSV export." width="760" />
+  </a>
+</p>
 
 </details>
 
-### Identifier rules covered
+## 🔎 What gets checked
 
-| Type | Accepted structure | Parsed details |
+| Identifier | Format checked | Fields parsed |
 | --- | --- | --- |
-| CIN | 21 ASCII characters: `L` or `U`, 5 digits, 2 letters, 4 digits, 3 letters, 6 digits | Listing status, industry segment, state/ROC code, incorporation year, category code, registration sequence |
-| LLPIN | 3 ASCII letters, optional single hyphen, 4 ASCII digits (for example `AAA1234` or `AAA-1234`) | Letter prefix and numeric sequence |
+| **CIN** | 21 characters: `L` or `U`, 5 digits, 2 letters, 4 digits, 3 letters, 6 digits | Listing status, industry code, state/ROC code, incorporation year, company category code, registration sequence |
+| **LLPIN** | 3 letters, optionally one hyphen, then 4 digits; for example `AAA1234` or `AAA-1234` | Three-letter segment and four-digit sequence |
 
-Parsing a CIN's state/ROC or company category code does not establish that its mapping is verified. Unmapped codes are reported as reference issues; they do not by themselves make a structurally well-formed CIN invalid. Industry codes are displayed as supplied and are not looked up. A structurally valid format does not prove the identifier was issued or belongs to an active entity.
+CIN state/ROC and company-category codes are reported as unmapped because the dictionaries in `src/data/` are empty. Industry codes are displayed but not looked up. A valid format is not proof of registration or current status.
 
-The state/ROC and company category dictionaries in `src/data/` are currently empty because no mapping table has been verified for inclusion. As a result, those parsed codes are shown as unmapped.
+## 🚀 Run locally
 
-## Try it locally
-
-### Requirements
-
-- Node.js and npm (use a current LTS release)
-- A modern browser for the app
-
-### Install and run
+**Requirements:** Node.js and npm.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Vite prints the local development URL in the terminal. Paste one identifier per line, or use **Load sample** to see an example batch. Press **Ctrl+Enter** (or **⌘+Enter** on macOS) in the input to run a check.
+Open the local URL printed by Vite. Enter one identifier per line, or choose **Load sample**. Press **Ctrl+Enter** (Windows/Linux) or **⌘+Enter** (macOS) to check the input.
 
-### Build and test
+## 🧪 Tests and production build
 
 ```bash
 npm test
 npm run build
 ```
 
-`npm test` runs the Vitest suite. `npm run build` runs the TypeScript project build and creates the static production site in `dist/`.
+`npm test` runs the Vitest suite. `npm run build` runs the TypeScript build and creates the static site in `dist/`.
 
-## Project layout
+## 🗂️ Project structure
 
 ```text
 src/
-├── App.tsx                 UI, filters, pagination, copy, and CSV download
+├── App.tsx                  App interface and result actions
 ├── engine/
-│   ├── normalizeInput.ts   Line splitting and batch size limits
-│   │                       (normalization is performed per identifier in batchProcessor)
+│   ├── normalizeInput.ts    Split input and enforce batch limits
 │   ├── classifyIdentifier.ts
-│   ├── parseCIN.ts         CIN parsing
-│   ├── validateCIN.ts      CIN structural and reference checks
-│   ├── parseLLPIN.ts       LLPIN parsing
-│   ├── validateLLPIN.ts    LLPIN structural checks
-│   └── batchProcessor.ts   Orchestration and duplicate detection
-├── data/                   State/ROC and company category dictionaries
-├── types/                  Shared result and issue types
-├── utils/csvExport.ts      CSV escaping and spreadsheet formula mitigation
-└── *.test.ts(x)            Vitest and React Testing Library coverage
+│   ├── parseCIN.ts
+│   ├── validateCIN.ts
+│   ├── parseLLPIN.ts
+│   ├── validateLLPIN.ts
+│   └── batchProcessor.ts    Process rows and mark duplicates
+├── data/                    CIN reference dictionaries
+├── types/                   Shared TypeScript types
+├── utils/csvExport.ts       CSV serialization
+├── App.test.tsx
+└── engine/batchProcessor.test.ts
 ```
 
-## Developer notes
+## 🔒 Privacy and limits
 
-- **No server required:** the app is a static React/Vite site. Identifier processing stays in the browser.
-- **Input limits:** `src/engine/normalizeInput.ts` sets the 5,000 non-empty line and 1 MiB raw-input limits.
-- **CSV safety:** values are quoted, quotes are escaped, and cells beginning with optional whitespace followed by `=`, `+`, `-`, or `@` get a leading apostrophe to reduce spreadsheet formula injection risk.
-- **Production path:** Vite uses `/cin-checker/` as the production base path for GitHub Pages; development uses `/`.
-- **Deployment:** `.github/workflows/deploy-pages.yml` builds and deploys the site through GitHub Actions. Configure the repository's Pages source for GitHub Actions if enabling Pages for a fork.
+- The app processes pasted identifiers in the browser; it has no app API or database.
+- Input is limited to **5,000 non-empty lines** and **1 MiB**. Over-limit input is rejected, not truncated.
+- CSV values are quoted and quotes are escaped. Formula-like values receive a leading apostrophe during CSV export.
+- Clipboard access and file downloads use browser features and may depend on browser permissions.
 
-## Privacy and scope
+## 🚢 Deployment
 
-Pasted identifiers are processed locally and are not sent to an API or saved by FileSure. Browser clipboard and download behavior still depends on browser permissions and settings. For an authoritative registration or status check, use [MCA Master Data Services](https://www.mca.gov.in/content/mca/global/en/mca/master-data/MDS.html).
+The repository includes a GitHub Actions workflow at [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml). On pushes to `main` or a manual workflow run, it installs dependencies, runs tests, builds the site, and deploys `dist/` to GitHub Pages. The production base path in `vite.config.ts` is `/cin-checker/`.
 
-## Further reference
-
-- [Automated test and release check summary](./test-results.csv)
-- [GitHub Pages deployment workflow](./.github/workflows/deploy-pages.yml)
+For official company or LLP status, use [MCA Master Data Services](https://www.mca.gov.in/content/mca/global/en/mca/master-data/MDS.html).
