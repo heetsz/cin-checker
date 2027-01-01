@@ -75,4 +75,17 @@ describe('CSV export', () => {
     expect(csv).toContain(`"'=1+1,""x"""`);
     expect(csv.split('\r\n')).toHaveLength(2);
   });
+
+  it('quotes comma, quote, and newline content and keeps columns in stable order', () => {
+    const csv = resultsToCsv([{
+      original: 'first,"quoted"\nsecond',
+      normalized: 'FIRST,"QUOTED"\nSECOND',
+      kind: 'Unknown',
+      formatValid: false,
+      duplicate: false,
+      issues: [],
+    }]);
+    expect(csv.split('\r\n')[0]).toBe('"Original input","Normalized identifier","Identifier type","Format valid","Duplicate","Listing status","Industry code","State/ROC code","State/ROC name","Incorporation year","Company category code","Company category","Registration sequence","LLPIN letters","LLPIN sequence","Errors"');
+    expect(csv).toContain('"first,""quoted""\nsecond"');
+  });
 });

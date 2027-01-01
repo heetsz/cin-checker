@@ -5,6 +5,7 @@ import { resultsToCsv } from './utils/csvExport';
 import type { IdentifierResult } from './types/identifier';
 
 type Filter = 'all' | 'valid' | 'invalid' | 'CIN' | 'LLPIN' | 'Unknown';
+const PAGE_SIZE = 25;
 
 const filters: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -49,9 +50,9 @@ function ResultCard({ result, onCopy }: { result: IdentifierResult; onCopy: (val
         <dl className="detail-grid">
           <div><dt>Listing status</dt><dd>{result.cin.listingStatus}</dd></div>
           <div><dt>Industry code</dt><dd>{result.cin.industryCode}</dd></div>
-          <div><dt>State / ROC</dt><dd>{result.cin.stateName ?? `Unknown code · ${result.cin.stateCode}`}</dd></div>
+          <div><dt>State / ROC</dt><dd>{result.cin.stateName ?? `Unverified mapping · ${result.cin.stateCode}`}</dd></div>
           <div><dt>Incorporation year</dt><dd>{result.cin.incorporationYear}</dd></div>
-          <div><dt>Company category</dt><dd>{result.cin.companyCategory ?? `Unknown code · ${result.cin.companyCategoryCode}`}</dd></div>
+          <div><dt>Company category</dt><dd>{result.cin.companyCategory ?? `Unverified mapping · ${result.cin.companyCategoryCode}`}</dd></div>
           <div><dt>Registration sequence</dt><dd>{result.cin.registrationSequence}</dd></div>
         </dl>
       )}
@@ -75,6 +76,7 @@ export default function App() {
   const [results, setResults] = useState<IdentifierResult[]>([]);
   const [batchErrors, setBatchErrors] = useState<string[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
+  const [pageIndex, setPageIndex] = useState(0);
   const [notice, setNotice] = useState('');
   const [hasChecked, setHasChecked] = useState(false);
   const inputBytes = new TextEncoder().encode(input).byteLength;
@@ -87,6 +89,10 @@ export default function App() {
     if (filter === 'invalid') return result.kind === 'Unknown' || result.issues.some((issue) => issue.kind === 'structure');
     return result.kind === filter;
   }), [filter, results]);
+  const visibleResults = filteredResults.slice(pageIndex * PAGE_SIZE, (pageIndex + 1) * PAGE_SIZE);
+  const pageCount = Math.ceil(filteredResults.length / PAGE_SIZE);
+  const validCount = results.filter((result) => result.formatValid).length;
+  const duplicateCount = results.filter((result) => result.duplicate).length;
 
   function checkIdentifiers() {
     const batch = processBatch(input);
@@ -94,6 +100,7 @@ export default function App() {
     setResults(batch.results);
     setHasChecked(true);
     setFilter('all');
+    setPageIndex(0);
     setNotice('');
   }
 
@@ -136,6 +143,7 @@ export default function App() {
     setHasChecked(false);
     setNotice('');
     setFilter('all');
+    setPageIndex(0);
   }
 
   return (
@@ -148,8 +156,8 @@ export default function App() {
       <section className="intro" aria-labelledby="page-title">
         <p className="eyebrow">INDIA · FORMAT CHECKER</p>
         <h1 id="page-title">CIN &amp; LLPIN checker</h1>
-        <p className="intro-copy">Check identifier structure and understand its parts. Your inputs stay in this browser.</p>
-        <p className="disclaimer">This tool checks format only. It does not confirm that an entity exists, is active, or is registered with the MCA.</p>
+        <p className="intro-copy">Check identifier structure and understand its parts. Your identifiers are processed in this browser and are not sent to a server.</p>
+        <p className="disclaimer">This tool checks identifier format and parses available components. It does not confirm current MCA registration or company/LLP status.</p>
       </section>
 
       <section className="workspace" aria-label="Check identifiers">
@@ -159,13 +167,13 @@ export default function App() {
               <h2>Enter identifiers</h2>
               <p>One per line. Mixed CINs and LLPINs are fine.</p>
             </div>
-            <button type="button" className="text-button" onClick={() => { setInput(sample); setResults([]); setBatchErrors([]); setHasChecked(false); setNotice(''); }}>Load sample</button>
+            <button type="button" className="text-button" onClick={() => { setInput(sample); setResults([]); setBatchErrors([]); setHasChecked(false); setNotice(''); setFilter('all'); setPageIndex(0); }}>Load sample</button>
           </div>
           <label className="visually-hidden" htmlFor="identifier-input">Identifiers, one per line</label>
           <textarea
             id="identifier-input"
             value={input}
-            onChange={(event) => { setInput(event.target.value); setResults([]); setHasChecked(false); setBatchErrors([]); setNotice(''); }}
+            onChange={(event) => { setInput(event.target.value); setResults([]); setHasChecked(false); setBatchErrors([]); setNotice(''); setFilter('all'); setPageIndex(0); }}
             placeholder={'L17110MH1973PLC019786\nAAA-1234'}
             spellCheck={false}
             autoCapitalize="characters"
@@ -198,7 +206,7 @@ export default function App() {
             <div>
               <p className="eyebrow">CHECK COMPLETE</p>
               <h2 id="results-title">Results <span className="count-chip">{results.length}</span></h2>
-              <p className="results-summary">{results.filter((result) => result.formatValid).length} valid format · {results.filter((result) => !result.formatValid).length} invalid · {results.filter((result) => result.duplicate).length} duplicates</p>
+              <p className="results-summary" role="status">{validCount} valid format · {results.length - validCount} invalid · {duplicateCount} duplicates. Showing {filteredResults.length ? pageIndex * PAGE_SIZE + 1 : 0}–{Math.min((pageIndex + 1) * PAGE_SIZE, filteredResults.length)} of {filteredResults.length} filtered ({results.length} total).</p>
             </div>
             <div className="result-actions">
               <button type="button" className="secondary-button" onClick={() => copy(results.map((result) => result.normalized).join('\n'), 'All identifiers copied.')}>Copy all identifiers</button>
@@ -210,15 +218,32 @@ export default function App() {
           </div>
           <div className="filter-list" role="group" aria-label="Filter results">
             {filters.map(({ key, label }) => (
-              <button type="button" className={`filter-button ${filter === key ? 'selected' : ''}`} aria-pressed={filter === key} key={key} onClick={() => setFilter(key)}>{label}</button>
+              <button
+                type="button"
+                className={`filter-button ${filter === key ? 'selected' : ''}`}
+                aria-pressed={filter === key}
+                key={key}
+                onClick={() => { setFilter(key); setPageIndex(0); }}
+              >
+                {label}
+              </button>
             ))}
           </div>
-          <div className="result-list" aria-live="polite">
+          <div className="result-list">
             {filteredResults.length
-              ? filteredResults.map((result, index) => <ResultCard key={`${index}-${result.normalized}`} result={result} onCopy={(value) => void copy(value, 'Identifier copied.')} />)
+              ? visibleResults.map((result, index) => <ResultCard key={`${pageIndex * PAGE_SIZE + index}-${result.normalized}`} result={result} onCopy={(value) => void copy(value, 'Identifier copied.')} />)
               : <p className="empty-filter">No results match this filter.</p>}
           </div>
-          <p className="mapping-note">CIN state/ROC and company-category labels are shown only when supported by a verified reference table. Those tables are not currently bundled, so these codes may be shown as unverified. Industry codes are displayed as supplied and are not looked up.</p>
+          {pageCount > 1 && (
+            <nav className="pagination" aria-label="Result pages">
+              <span>Page {pageIndex + 1} of {pageCount}</span>
+              <div>
+                <button type="button" className="secondary-button" disabled={pageIndex === 0} onClick={() => setPageIndex((current) => current - 1)}>Previous</button>
+                <button type="button" className="secondary-button" disabled={pageIndex + 1 >= pageCount} onClick={() => setPageIndex((current) => current + 1)}>Next</button>
+              </div>
+            </nav>
+          )}
+          <p className="mapping-note">CIN state/ROC and company-category labels are shown only when supported by a verified reference table. Those tables are not currently bundled, so these codes are shown as unmapped—not structurally invalid. Industry codes are displayed as supplied and are not looked up.</p>
         </section>
       )}
 

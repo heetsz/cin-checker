@@ -25,10 +25,10 @@ export function validateCIN(value: string): ValidationIssue[] {
   const stateCode = segments[2].value;
   const categoryCode = segments[4].value;
   if (/^[A-Z]{2}$/.test(stateCode) && !stateNames[stateCode]) {
-    issues.push({ kind: 'reference', message: `State/ROC code "${stateCode}" is not in the verified reference table.` });
+    issues.push({ kind: 'reference', message: `State/ROC code "${stateCode}" has no verified mapping in this tool.` });
   }
   if (/^[A-Z]{3}$/.test(categoryCode) && !companyCategories[categoryCode]) {
-    issues.push({ kind: 'reference', message: `Company category code "${categoryCode}" is not in the verified reference table.` });
+    issues.push({ kind: 'reference', message: `Company category code "${categoryCode}" has no verified mapping in this tool.` });
   }
   return issues;
 }
