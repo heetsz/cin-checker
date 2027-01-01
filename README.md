@@ -25,6 +25,12 @@ npm run build
 
 The static production files are written to `dist/`.
 
+## Deploy to GitHub Pages
+
+The `main` branch deploys automatically after the GitHub Pages workflow is enabled for the repository. The workflow runs tests, builds the site, and publishes `dist/` using GitHub Pages Actions. The Vite production base path is configured for this repository at `/cin-checker/`.
+
+After the first successful workflow run, the site is available at [https://heetsz.github.io/cin-checker/](https://heetsz.github.io/cin-checker/). You can also start a deployment from the Actions tab with **Deploy to GitHub Pages** → **Run workflow**.
+
 ## How it works
 
 <details>
