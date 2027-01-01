@@ -42,19 +42,22 @@ describe('identifier processing', () => {
     expect(results[1].issues.some((issue) => issue.message.includes('hyphen'))).toBe(true);
   });
 
-  it('returns all independently detectable CIN reference errors', () => {
+  it('maps Maharashtra and reports the unmapped company-category code', () => {
     const result = processBatch('L17110MH1973PLC019786').results[0];
     expect(result.kind).toBe('CIN');
     expect(result.cin?.listingStatus).toBe('Listed');
+    expect(result.cin?.stateName).toBe('Maharashtra');
     expect(result.formatValid).toBe(true);
-    expect(result.issues.map((issue) => issue.kind)).toEqual(['reference', 'reference']);
+    expect(result.issues.map((issue) => issue.message)).toEqual([
+      'Company category code "PLC" has no verified mapping in this tool.',
+    ]);
   });
 
   it('reports several CIN segment errors without calling unknown references format errors', () => {
     const result = processBatch('U17A10MH19X3PLX01978A').results[0];
     expect(result.formatValid).toBe(false);
     expect(result.issues.filter((issue) => issue.kind === 'structure')).toHaveLength(3);
-    expect(result.issues.filter((issue) => issue.kind === 'reference')).toHaveLength(2);
+    expect(result.issues.filter((issue) => issue.kind === 'reference')).toHaveLength(1);
   });
 
   it('identifies and reports malformed LLPIN parts separately', () => {

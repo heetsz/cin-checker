@@ -54,7 +54,7 @@ The preview follows the flow you provided. **Select the diagram to open the full
 | **CIN** | 21 characters: `L` or `U`, 5 digits, 2 letters, 4 digits, 3 letters, 6 digits | Listing status, industry code, state/ROC code, incorporation year, company category code, registration sequence |
 | **LLPIN** | 3 letters, optionally one hyphen, then 4 digits; for example `AAA1234` or `AAA-1234` | Three-letter segment and four-digit sequence |
 
-CIN state/ROC and company-category codes are reported as unmapped because the dictionaries in `src/data/` are empty. Industry codes are displayed but not looked up. A valid format is not proof of registration or current status.
+The verified state-code mapping `MH → Maharashtra` is displayed by the checker. The mapping is based on the government-published [State code and TIN number correlation table](https://ddvat.gov.in/docs/List%20of%20State%20Code.pdf), which lists Maharashtra with state code MH. Other state/ROC codes and company-category codes without a verified mapping remain unlabelled; industry codes are displayed but not looked up. These format checks do not prove registration or current status.
 
 ## 🚀 Run locally
 
